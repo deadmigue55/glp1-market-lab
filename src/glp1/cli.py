@@ -176,6 +176,14 @@ def cmd_forecast(_: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_strategy(args: argparse.Namespace) -> int:
+    """Build the allocation replay separately from the public forecast ledger."""
+    from glp1 import strategy
+
+    print("Strategy prices through", strategy.run(get_paths().ensure(), args.cached, args.record))
+    return 0
+
+
 def cmd_nightly(args: argparse.Namespace) -> int:
     """Fetch fresh prices, publish tonight's forecast and score the matured ones."""
     from glp1 import nightly
@@ -238,6 +246,12 @@ def main(argv: list[str] | None = None) -> int:
 
     p = sub.add_parser("forecast", help="backtest the forecast models against the baselines")
     p.set_defaults(func=cmd_forecast)
+
+    p = sub.add_parser("strategy", help="update portfolio, benchmarks and catalyst returns")
+    mode = p.add_mutually_exclusive_group()
+    mode.add_argument("--cached", action="store_true", help="use existing Yahoo files offline")
+    mode.add_argument("--record", action="store_true", help="lock a due Growth paper experiment")
+    p.set_defaults(func=cmd_strategy)
 
     p = sub.add_parser("nightly", help="fresh prices, tonight's forecast, ledger and scorecard")
     p.add_argument("--seed", action="store_true", help="initialise the conformal state (once)")

@@ -24,6 +24,9 @@ export function useSim(jobs, key) {
     return undefined;
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key]);
-  useEffect(() => () => worker.current?.terminate(), []);
+  useEffect(() => () => {
+    worker.current?.terminate();
+    worker.current = null;
+  }, []);
   return results;
 }

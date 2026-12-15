@@ -11,10 +11,31 @@ and the ones that may lose from them, and can a forecast stay honest while the n
 **Live page: <https://deadmigue55.github.io/glp1-market-lab/>** · [Written study](docs/study.md) ·
 [Findings register](docs/findings.md) · [Model card](docs/model-card.md) · [Protocol and amendments](docs/methodology.md)
 
-*Not investment advice. The page shows the spread of possible outcomes, not a direction, and nothing here
-recommends buying or selling anything.*
+*Not investment advice. The allocation rules are hypothetical. The price forecast models uncertainty.
+There is no live trading or demonstrated profit advantage.*
 
-![The live forecast page: Lilly's price with a fan of likely outcomes and controls for the next earnings report](docs/img/forecast-light.png)
+## GLP-1 strategy lab
+
+![Strategy lab with Growth, an equal split and SPY, a hypothetical allocation and a joint stress test](docs/img/strategy.png)
+
+**Which risks paid off, and which depended on one extraordinary stock?** Compare three volatility budgets
+with Lilly, Novo, a rebalanced equal split, SPY and XLV. Set a historical drawdown limit, inspect the
+compounded return and daily losses, and export the actual reset dates and weights. Change the capital
+to replay real joint news shocks in dollars. The News section tests delayed entry after earnings,
+trial results and regulatory decisions, including a filter for nearby competing announcements.
+
+In the [December 2026 analysis](docs/strategy.md), Growth gave up 1.34 percentage points of annual
+return against a 50/50 split and had a 33.20-point smaller drawdown. The return gap was too uncertain to
+declare a winner. Removing confounded events also erased most of the apparent advantage after guidance
+raises. A separate forward paper test records future Growth decisions before the next close.
+
+### Run the dashboard
+
+The checked-in snapshots work offline after installation. From `site/` run `npm ci`, then `npm run dev`.
+To refresh the strategy data from the repository root run `uv run glp1 strategy`. The historical study,
+price forecast ledger and paper test each have their own dates. [Methods, first results and limitations](docs/strategy.md).
+
+### Price scenarios
 
 Pick how Lilly's next earnings report or the FDA decision on Novo's CagriSema turns out and the fan of likely
 share prices redraws in your browser (a Monte Carlo in a Web Worker, checked against the Python model).
@@ -45,7 +66,8 @@ against the standard it was meant to beat, including the ones that lost.
 | How do shocks spread? | Correlation matrix | TVP-VAR connectedness (port of R `ConnectednessApproach`, matches to 1e-14) | Descriptive pattern only |
 | What does the price assume? | DCF, sum of the parts | Reverse DCF with an assumption band, point-in-time SEC data | Implied peak sales as an upper bound |
 | Forecast distribution | Random walk, GARCH-t, filtered historical simulation | Event-driven jump-diffusion + adaptive conformal inference (Gibbs and Candes 2021) | No CRPS gain; better calibration |
-| Updating with news | Analysts revise by hand | Scenario page + Kalshi prices + public hash-chained forecast ledger | Mechanism live; no scored history yet |
+| Updating with news | Analysts revise by hand | Scenario page + Kalshi prices + public hash-chained forecast ledger | Live coverage by horizon in Record |
+| Portfolio decisions | Equal split, single stocks and passive funds | Trend screen, inverse-volatility sizing, paired block bootstrap, delayed entry | Exploratory, prospective Growth test separate |
 
 ## How it is built
 
@@ -59,7 +81,7 @@ Kalshi ───────┘                 └─► attention (6)      cat
 ```
 
 - `src/glp1/` the package (`glp1 doctor | ingest | build | check | ledger | study | donors | ecosystem |
-  valuation | attention | forecast | nightly`); `tests/` 100+ tests including numbers-in-docs checks;
+  valuation | attention | forecast | nightly | strategy`); `tests/` 100+ tests including numbers-in-docs checks;
   `data/ledger/` the CC BY catalyst ledger; `results/` the JSON every number comes from; `forecasts/` the
   public ledger; `site/` the React + Vite page; `docs/` the protocol, per-step write-ups and the study.
 - Protocol first: the evaluation was written before the test data was touched; changes are numbered
@@ -75,6 +97,7 @@ uv run glp1 ingest && uv run glp1 build && uv run glp1 check
 uv run glp1 study               # event study + jump model (~1 min)
 uv run glp1 ecosystem           # SDID, factor, connectedness (~30 min; needs R for the cross-checks)
 uv run glp1 valuation && uv run glp1 attention && uv run glp1 forecast
+uv run glp1 strategy            # refresh standalone dashboard data without writing ledger entries
 uv run pytest
 cd site && npm ci && npm run verify && npm run dev
 ```

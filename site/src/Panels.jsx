@@ -119,7 +119,7 @@ export function Valuation({ val }) {
         <p className="small">Line: middle assumption. Band: the range across discount rates, margins and how long sales stay at peak.</p>
       </div>
       <div className="card">
-        <h3>Today</h3>
+        <h3>Valuation at {l.date}</h3>
         <p>
           Lilly is worth about <b className="num">${Math.round(l.ev_bn).toLocaleString("en-US")}bn</b>. After valuing its
           ordinary business at what peers are worth, the rest only adds up if tirzepatide (Mounjaro, Zepbound)
@@ -145,7 +145,7 @@ export function Scorecard({ back, card }) {
   return (
     <div className="grid2">
       <div className="card">
-        <h3>How often the 80% range held (backtest, Nov 2025 to now)</h3>
+        <h3>How often the 80% range held (Nov 2025 to Oct 2026)</h3>
         <p className="small">Each cell: share of outcomes inside the 80% range · average error score (CRPS, lower is better). A well-calibrated range holds 80% of the time. The wide ranges of this model hold more often but score no better: it is calibrated, not sharper. Each stock's 63-day figures rest on about three independent windows in one regime.</p>
         <div className="scroll">
           <table>

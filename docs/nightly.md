@@ -30,6 +30,15 @@ Every weekday at 22:30 UTC (after the US close in summer and winter time) a GitH
 5. **Publish.** `site/public/data/forecast.json` and `scorecard.json` for the live page; one line appended
    to `forecasts/ledger.jsonl`; the Action commits them as a bot.
 
+## Separate strategy refresh
+
+After the forecast command, the workflow runs `uv run glp1 strategy --record`. It compares the makers
+with SPY and XLV, refreshes the dashboard and records the Growth paper test when a reset is due.
+If a benchmark fails, the previous strategy snapshot stays in place and the price forecast can still
+publish. [Strategy design and recording window](strategy.md) documents both forms of evaluation.
+An earnings scenario without a confirmed upcoming date uses the model's first projected jump and is
+labelled as estimated. For ongoing regulatory windows the page uses the remaining window's midpoint.
+
 ## The public ledger
 
 Each line holds the forecast quantiles (M1, the conformal factor used, and M2), the spot price and the

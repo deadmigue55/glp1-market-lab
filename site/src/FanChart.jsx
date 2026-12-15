@@ -34,7 +34,7 @@ export default function FanChart({ stock, result, base, view, sel, catalysts }) 
       ))}
       {xt.map((d) => (
         <text key={d} x={x(d)} y={H - 8} textAnchor={d === view ? "end" : "middle"}>
-          {d === 0 ? "today" : `+${d}d`}
+          {d === 0 ? "origin" : `+${d}d`}
         </text>
       ))}
       <polygon points={poly(4, 94)} fill="var(--band80)" opacity="0.55" />

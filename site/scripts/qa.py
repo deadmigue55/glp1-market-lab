@@ -8,6 +8,7 @@ an FDA result moves the forecast the right way, no horizontal overflow on a phon
 axe-core accessibility scan with zero violations.
 """
 
+import os
 import re
 import sys
 from pathlib import Path
@@ -39,7 +40,7 @@ def settle(page):
 
 
 with sync_playwright() as p:
-    browser = p.chromium.launch()
+    browser = p.chromium.launch(channel=os.environ.get("QA_CHANNEL"))
     page = browser.new_page(viewport={"width": 1280, "height": 900})
     errors = []
     page.on("console", lambda m: errors.append(m.text) if m.type == "error" else None)
@@ -54,7 +55,36 @@ with sync_playwright() as p:
     )
     page.screenshot(path=str(OUT / "01-forecast-light.png"), full_page=False)
 
+    page.get_by_role("button", name="Aggressive", exact=True).click()
+    check(
+        "risk profile changes the budget",
+        "35% volatility target" in page.locator(".intro").inner_text(),
+    )
+    page.locator("#shock").fill("25")
+    page.locator(".money input").fill("20000")
+    page.locator("#ddLimit").fill("0")
+    check(
+        "zero historical drawdown screen", page.locator(".screen").inner_text().count("Cash") == 3
+    )
+    page.get_by_role("button", name="Drawdown", exact=True).click()
+    page.get_by_role("button", name="1Y", exact=True).click()
+    check("chart responds", "Drawdown" in page.locator(".chart svg").get_attribute("aria-label"))
+    page.get_by_role("button", name="Growth", exact=True).click()
+    page.get_by_role("button", name="Gains", exact=True).click()
+    check("event stress responds", "Growth" in page.locator(".shocks h2").inner_text())
+    page.get_by_label("Exclude confounded news").check()
+    page.get_by_role("button", name="XLV", exact=True).click()
+    check("benchmark switch", "XLV" in page.locator(".drift .evidence").inner_text())
+    page.get_by_role("button", name="Trial results", exact=False).click()
+    page.locator(".drift details summary").click()
+    check("trial windows visible", page.locator(".drift details tbody tr").count() > 0)
+    page.locator(".drift").screenshot(path=str(OUT / "news.png"))
+    page.locator(".drift details summary").click()
+    page.locator("#forecast").scroll_into_view_if_needed()
+
     # earnings: cut < model mix < raised, and the chart follows
+    page.locator("input[name=view]").nth(3).check(force=True)
+    page.locator("#hz").fill("15")
     page.get_by_label("Model mix").check()
     settle(page)
     base = middle(page)
@@ -83,14 +113,17 @@ with sync_playwright() as p:
     # Novo: approval beats rejection
     page.get_by_role("button", name="Novo Nordisk").click()
     settle(page)
-    page.locator("input[name=pick]").nth(1).check(force=True)
-    settle(page)
-    approved = middle(page)
-    page.locator("input[name=pick]").nth(2).check(force=True)
-    settle(page)
-    rejected = middle(page)
-    check("FDA approval beats rejection", approved > rejected, f"{approved} > {rejected}")
-    page.locator("input[name=pick]").nth(0).check(force=True)
+    if page.locator("input[name=pick]").count():
+        page.locator("input[name=pick]").nth(1).check(force=True)
+        settle(page)
+        approved = middle(page)
+        page.locator("input[name=pick]").nth(2).check(force=True)
+        settle(page)
+        rejected = middle(page)
+        check("FDA approval beats rejection", approved > rejected, f"{approved} > {rejected}")
+        page.locator("input[name=pick]").nth(0).check(force=True)
+    page.locator("input[name=view]").nth(3).check(force=True)
+    page.locator("#hz").fill("15")
     page.locator("input[name=earn]").nth(0).check(force=True)
     settle(page)
     mix = middle(page)
@@ -105,8 +138,9 @@ with sync_playwright() as p:
         n_cut < mix <= n_raised,
         f"{n_cut} < {mix} <= {n_raised}",
     )
-    page.locator("input[name=earn]").nth(0).check(force=True)
-    page.locator("input[name=pick]").nth(2).check(force=True)
+    if page.locator("input[name=pick]").count():
+        page.locator("input[name=earn]").nth(0).check(force=True)
+        page.locator("input[name=pick]").nth(2).check(force=True)
     settle(page)
     page.screenshot(path=str(OUT / "02-novo-scenario.png"), full_page=False)
     page.get_by_role("button", name="Reset to the model").click()
@@ -135,6 +169,14 @@ with sync_playwright() as p:
         phone.evaluate("document.documentElement.scrollWidth <= window.innerWidth"),
         str(phone.evaluate("document.documentElement.scrollWidth")),
     )
+    for width in [320, 360, 768, 912, 1024, 1280]:
+        phone.set_viewport_size({"width": width, "height": 820})
+        phone.wait_for_timeout(150)
+        check(
+            f"layout at {width}px",
+            phone.evaluate("document.documentElement.scrollWidth <= window.innerWidth"),
+        )
+    phone.set_viewport_size({"width": 390, "height": 800})
     phone.screenshot(path=str(OUT / "05-phone.png"), full_page=False)
 
     check("no console errors", not errors, "; ".join(errors[:3]))

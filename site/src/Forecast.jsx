@@ -1,6 +1,7 @@
 import { useMemo, useState } from "react";
 import FanChart from "./FanChart.jsx";
 import { useSim } from "./useSim.js";
+import { share, usd } from "./analysis.js";
 import { addWeekdays, fmtDate, fmtMoney, fmtPct, plural } from "./util.js";
 
 const VIEWS = [21, 63, 126, 252];
@@ -23,9 +24,10 @@ function scenario(stock, choice) {
   };
 }
 
-export default function Forecast({ stock }) {
+export default function Forecast({ stock, capital, weight }) {
   const [view, setView] = useState(126);
-  const [sel, setSel] = useState(21);
+  const [sel, setSel] = useState(63);
+  const [budget, setBudget] = useState(5);
   const [choice, setChoice] = useState(NONE);
   const earn = stock.catalysts.find((c) => c.model === "earnings" && c.outcomes?.length);
   const appr = stock.catalysts.find((c) => c.model === "approval" && c.market);
@@ -49,6 +51,8 @@ export default function Forecast({ stock }) {
   const med = (r, h) => stock.spot * Math.exp(r.q[h][49]);
   const lowHigh = (h) => [stock.spot * Math.exp(full.q[h][9]), stock.spot * Math.exp(full.q[h][89])];
   const [a, b] = lowHigh(at);
+  const fifth = Math.expm1(full.q[at][4]);
+  const limit = Math.min(1, budget / 100 / Math.max(1e-9, -fifth));
   const steps = [
     ["Model's own forecast", med(baseRun, at), false],
     ...(earn
@@ -97,8 +101,16 @@ export default function Forecast({ stock }) {
           <div><b>{fmtMoney(a)}</b><span>10% chance below</span></div>
           <div><b>{fmtMoney(med(full, at))}</b><span>middle outcome</span></div>
           <div><b>{fmtMoney(b)}</b><span>10% chance above</span></div>
-          <div><b>{Math.round(full.pUp[at] * 100)}%</b><span>chance above today's {fmtMoney(stock.spot)}</span></div>
+          <div><b>{Math.round(full.pUp[at] * 100)}%</b><span>chance above {fmtMoney(stock.spot)} at origin</span></div>
         </div>
+        {weight !== null && <div className="stress scenarioLoss">
+          <h3>What would the downside cost?</h3>
+          <p>At the 5th percentile, {stock.ticker} moves {fmtPct(fifth)}. With the {share(weight)} preview weight on {usd(capital)}, this stock alone contributes <b className="num">{usd(weight * capital * fifth)}</b>.</p>
+          <label className="between" htmlFor="loss">Single-stock loss budget · {budget}% <b className="num">{usd(capital*budget/100)}</b></label>
+          <input id="loss" className="range" type="range" min="1" max="20" value={budget} onChange={e => setBudget(+e.target.value)} />
+          <p>At that percentile, up to <b>{share(limit)} ({usd(limit * capital)})</b> fits the budget. {weight > limit ? "The preview exceeds it." : "The preview fits it."}</p>
+          <span className="small">One-stock sensitivity only. The model places 5% of outcomes below this point. Gaps and other holdings can increase losses. This check leaves the replay unchanged.</span>
+        </div>}
         {view === 252 && (
           <p className="small">
             One year out the band is very wide: the width factor learned from past misses is above 2 there, and the
@@ -132,7 +144,7 @@ export default function Forecast({ stock }) {
         <div className="card">
           <h3>Choose how the news lands</h3>
           <p className="small">
-            Defaults are the model's own odds and the prediction market's price. Change them and the fan redraws.
+            Changes affect the fan and downside check. The vertical markers show when the model applies each jump.
           </p>
           {earn && (
             <fieldset style={{ border: 0, padding: 0, margin: "10px 0" }}>
@@ -161,7 +173,7 @@ export default function Forecast({ stock }) {
           {appr && (
             <fieldset style={{ border: 0, padding: 0, margin: "10px 0" }}>
               <legend>
-                <b>FDA decision on CagriSema</b> <span className="small">(about {plural(appr.offset, "trading day")} away)</span>
+                <b>FDA decision on CagriSema</b> <span className="small">(window through {appr.window_end}, timing uncertain)</span>
               </legend>
               <label className="small" htmlFor="pa">
                 My chance of approval: {Math.round((choice.p ?? appr.market.probability) * 100)}% (the market says {Math.round(appr.market.probability * 100)}%)

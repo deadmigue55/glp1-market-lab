@@ -139,13 +139,14 @@ def catalyst_list(
             continue
         if r["event_type"] == "earnings_guidance" and r["window_start"] <= today:
             continue  # a report on or before the origin is already in the price
+        start = max(today, r["window_start"])
         item = {
             "id": r["catalyst_id"],
             "title": r["title"],
             "type": r["event_type"],
             "window_start": str(r["window_start"]),
             "window_end": str(r["window_end"]),
-            "offset": max(offset(r["window_start"] + (end - r["window_start"]) / 2, today), 1),
+            "offset": max(offset(start + (end - start) / 2, today), 1),
             "source": r["source_url"],
         }
         if r["event_type"] == "earnings_guidance":
@@ -161,7 +162,7 @@ def catalyst_list(
         else:
             item["model"] = "info"
         out.append(item)
-    return out
+    return sorted(out, key=lambda c: c["offset"])
 
 
 # ── forecast ─────────────────────────────────────────────────────────────────
@@ -482,6 +483,24 @@ def site_data(paths: Paths, out: Path) -> None:
     (out / "backtest.json").write_text(json.dumps(cells), encoding="utf-8")
 
 
+def scenarios(f, cars, cal, markets):
+    """Keep guidance scenarios available at the model's estimated next quarterly jump."""
+    ticker = f["ticker"]
+    sd = f["jumps"]["scheduled_sd"]
+    items = catalyst_list(cal, ticker, date.fromisoformat(f["origin"]), cars, markets, sd)
+    if f["sched_offsets"] and not any(c["model"] == "earnings" for c in items):
+        items.append(
+            {
+                "id": ticker + "-projected",
+                "title": f"{ticker} next report (estimated)",
+                "model": "earnings",
+                "offset": f["sched_offsets"][0],
+                "outcomes": earnings_outcomes(cars, ticker, sd),
+            }
+        )
+    return sorted(items, key=lambda c: c["offset"])
+
+
 def run(paths: Paths, now: datetime | None = None, markets: list[dict] | None = None) -> dict:
     now = now or datetime.now(UTC)
     cars = pl.read_csv(paths.root / "results" / "event_cars.csv")
@@ -498,9 +517,7 @@ def run(paths: Paths, now: datetime | None = None, markets: list[dict] | None = 
     forecasts = []
     for tk in LIVE:
         f = forecast_one(tk, prices[tk], cars, cal, aci)
-        f["catalysts"] = catalyst_list(
-            cal, tk, date.fromisoformat(f["origin"]), cars, markets, f["jumps"]["scheduled_sd"]
-        )
+        f["catalysts"] = scenarios(f, cars, cal, markets)
         f["history"] = [
             {"date": str(d), "close": round(c, 2)}
             for d, c in zip(prices[tk]["date"][-300:], prices[tk]["close"][-300:], strict=True)
@@ -518,8 +535,10 @@ def run(paths: Paths, now: datetime | None = None, markets: list[dict] | None = 
                 "kalshi": markets,
             },
             allow_nan=False,
-        ),
+        )
+        + "\n",
         encoding="utf-8",
+        newline="\n",
     )
     site_data(paths, out)
     (out / "scorecard.json").write_text(json.dumps(scorecard), encoding="utf-8")

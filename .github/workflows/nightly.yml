@@ -31,6 +31,10 @@ jobs:
       - name: Nightly run
         run: uv run glp1 nightly
 
+      - name: Refresh strategy and passive comparisons
+        continue-on-error: true  # a missing benchmark must not lose a ledger entry
+        run: uv run glp1 strategy --record
+
       - name: Commit the new forecast
         run: |
           git config user.name "github-actions[bot]"

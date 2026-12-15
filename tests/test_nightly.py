@@ -64,6 +64,43 @@ def test_earnings_outcome_shares_sum_to_one():
     assert out[0]["n"] == 3 and out[0]["mean"] > 0 > out[2]["mean"]
 
 
+def test_active_window_uses_remaining_days_and_estimated_report_is_labelled():
+    cal = pl.DataFrame(
+        [
+            {
+                "ticker": "NVO",
+                "catalyst_id": "nvo",
+                "event_type": "regulatory",
+                "title": "FDA decision on CagriSema",
+                "window_start": date(2026, 10, 1),
+                "window_end": date(2026, 12, 31),
+                "source_url": "https://example.com",
+            }
+        ]
+    )
+    f = {
+        "ticker": "NVO",
+        "jumps": {"scheduled_sd": 0.04},
+        "origin": "2026-12-11",
+        "sched_offsets": [38, 103],
+    }
+    cars = pl.DataFrame(
+        {
+            "primary": [True] * 3,
+            "role": ["own"] * 3,
+            "security": ["NVO"] * 3,
+            "event_type": ["earnings_guidance"] * 3,
+            "surprise": [0, 1, -1],
+            "car_m1p1": [0.0, 0.02, -0.01],
+        }
+    )
+    approval, report = nightly.scenarios(f, cars, cal, [])
+    assert approval["offset"] == 6
+    assert "market" not in approval
+    assert report["offset"] == 38 and "estimated" in report["title"]
+    assert len(report["outcomes"]) == 3
+
+
 def test_aci_state_roundtrip(tmp_path):
     class P:
         root = tmp_path
